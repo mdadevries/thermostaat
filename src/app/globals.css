@@ -1,0 +1,163 @@
+@import "tailwindcss";
+
+/*
+  Kleuren
+  - Neutraal: koel mistgrijs (licht) en diep leisteen (donker), geen warm crème.
+  - "Gloed" (oranje): de ketel stookt. "Staal" (blauwgrijs): de ketel staat uit.
+  - Alleen de statuskleur (--tone) wisselt; de rest van de app blijft rustig.
+*/
+@property --tone {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #5e7896;
+}
+@property --tone-soft {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #e3eaf2;
+}
+
+:root {
+  --bg: #f2f4f6;
+  --surface: #ffffff;
+  --surface-2: #e7ebef;
+  --fg: #14181d;
+  --muted: #5f6974;
+  --line: #dde2e7;
+  --heat: #f2650f;
+  --heat-ink: #b9440a;
+  --heat-soft: #ffe4cf;
+  --heat-hi: #ffb04d;
+  --cool: #5e7896;
+  --cool-ink: #4b6380;
+  --cool-soft: #e3eaf2;
+  --cool-hi: #a9bacd;
+  --ok: #1f8a5b;
+  --warn: #b7791f;
+  --danger: #c0352b;
+  --shadow: 0 1px 2px rgb(20 24 29 / 0.04), 0 8px 24px rgb(20 24 29 / 0.06);
+  --knob-shadow: 0 2px 6px rgb(20 24 29 / 0.18), 0 8px 20px rgb(20 24 29 / 0.12);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e1115;
+    --surface: #161a20;
+    --surface-2: #222830;
+    --fg: #edf0f3;
+    --muted: #949ea9;
+    --line: #262c35;
+    --heat: #ff7f2e;
+    --heat-ink: #ff9a55;
+    --heat-soft: #3a2111;
+    --heat-hi: #ffb866;
+    --cool: #8aa3bf;
+    --cool-ink: #a5bad1;
+    --cool-soft: #1b2430;
+    --cool-hi: #5c7390;
+    --ok: #4cc38a;
+    --warn: #e3a948;
+    --danger: #ff7a70;
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 30px rgb(0 0 0 / 0.35);
+    --knob-shadow: 0 2px 8px rgb(0 0 0 / 0.5), 0 10px 24px rgb(0 0 0 / 0.4);
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-heat: var(--heat);
+  --color-heat-ink: var(--heat-ink);
+  --color-cool: var(--cool);
+  --color-cool-ink: var(--cool-ink);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-danger: var(--danger);
+  --color-tone: var(--tone);
+  --color-tone-ink: var(--tone-ink);
+  --color-tone-soft: var(--tone-soft);
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+/* Status van de ketel stuurt de toonkleur. Vloeiende overgang dankzij @property. */
+.tone {
+  --tone: var(--cool);
+  --tone-ink: var(--cool-ink);
+  --tone-soft: var(--cool-soft);
+  --tone-hi: var(--cool-hi);
+  transition:
+    --tone 1.2s ease,
+    --tone-soft 1.2s ease;
+}
+.tone[data-heating="true"] {
+  --tone: var(--heat);
+  --tone-ink: var(--heat-ink);
+  --tone-soft: var(--heat-soft);
+  --tone-hi: var(--heat-hi);
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-feature-settings: "tnum" 1;
+}
+
+:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 3px;
+  border-radius: 10px;
+}
+
+/* Gloed achter de draaiknop */
+.glow {
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--tone) 22%, transparent), transparent 100%);
+}
+
+/* Vlammetje dat zacht flakkert zolang de ketel stookt */
+@keyframes flicker {
+  0%,
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+  30% {
+    transform: scale(1.06, 0.96) rotate(-3deg);
+    opacity: 0.9;
+  }
+  60% {
+    transform: scale(0.96, 1.05) rotate(2deg);
+    opacity: 1;
+  }
+}
+.flicker {
+  transform-origin: 50% 85%;
+  animation: flicker 1.6s ease-in-out infinite;
+}
+
+.safe-top {
+  padding-top: max(env(safe-area-inset-top), 12px);
+}
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
