@@ -1,6 +1,6 @@
 // Minimale service worker: maakt de app installeerbaar en toont een nette offline-pagina.
-// API-verzoeken gaan altijd live naar het netwerk (geen cache van speakerstatus).
-const CACHE = "thermostaat-v1";
+// API-verzoeken gaan altijd live naar het netwerk: de stand van de verwarming wordt nooit uit een cache getoond.
+const CACHE = "thermostaat-v2";
 const SHELL = ["/offline.html", "/icon-192.png"];
 
 self.addEventListener("install", (event) => {
@@ -30,8 +30,10 @@ self.addEventListener("fetch", (event) => {
         (hit) =>
           hit ||
           fetch(req).then((res) => {
-            const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(req, copy));
+            if (res.ok) {
+              const copy = res.clone();
+              caches.open(CACHE).then((c) => c.put(req, copy));
+            }
             return res;
           }),
       ),

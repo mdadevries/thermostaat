@@ -4,43 +4,45 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { clampTemp } from "@/lib/heating/limits";
 import { MockProvider } from "@/lib/heating/mock-provider";
-import type { HeatingProvider, HeatingState } from "@/lib/heating/types";
+import { normalizeSchedule } from "@/lib/heating/schedule";
+import type { HeatingProvider, HeatingState, WeekSchedule } from "@/lib/heating/types";
 
 let shared: HeatingProvider | null = null;
 
-/** Eén provider voor de hele app. Later kiezen we hier MQTT of Home Assistant. */
-export function getProvider(): HeatingProvider {
+/** Eén provider voor de hele app. Straks kiezen we hier de echte koppeling (MQTT). */
+function getProvider(): HeatingProvider {
   if (!shared) shared = new MockProvider();
   return shared;
 }
 
-/** Hoe oud mogen de gegevens zijn voordat we "geen verbinding" tonen. */
-export function staleAfterMs(kind: HeatingProvider["kind"]): number {
-  // De echte Round stuurt elke paar minuten; de simulatie elke 2 seconden.
-  return kind === "simulatie" ? 15_000 : 12 * 60_000;
-}
-
 export type Toast = { id: number; text: string; kind: "fout" | "ok" };
 
-export function useHeating() {
+const COMMIT_DELAY_MS = 700;
+
+export function useHeating(now: number) {
   const [provider, setProvider] = useState<HeatingProvider | null>(null);
   const [state, setState] = useState<HeatingState | null>(null);
+  const [schedule, setSchedule] = useState<WeekSchedule | null>(null);
   const [pendingTarget, setPendingTarget] = useState<number | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const commitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Alleen het antwoord op de laatste opdracht mag de optimistische waarde opruimen.
+  const commitSeq = useRef(0);
 
   useEffect(() => {
     const p = getProvider();
     let alive = true;
-    p.getState().then((s) => {
+    Promise.all([p.getState(), p.getSchedule()]).then(([s, sched]) => {
       if (!alive) return;
       setProvider(p);
       setState(s);
+      setSchedule(sched);
     });
     const off = p.subscribe((s) => alive && setState(s));
     return () => {
       alive = false;
       off();
+      if (commitTimer.current) clearTimeout(commitTimer.current);
     };
   }, []);
 
@@ -51,13 +53,14 @@ export function useHeating() {
   const commit = useCallback(
     async (value: number) => {
       if (!provider) return;
+      const seq = ++commitSeq.current;
       try {
         const s = await provider.setTarget(value);
-        setState(s);
+        if (seq === commitSeq.current) setState(s);
       } catch {
-        say("Dat lukte niet: geen verbinding met het huis. De thermostaat regelt gewoon verder.");
+        if (seq === commitSeq.current) say("Dat lukte niet: geen verbinding met het huis. De thermostaat regelt gewoon verder.");
       } finally {
-        setPendingTarget(null);
+        if (seq === commitSeq.current) setPendingTarget(null);
       }
     },
     [provider, say],
@@ -70,7 +73,7 @@ export function useHeating() {
       setPendingTarget(v);
       if (commitTimer.current) clearTimeout(commitTimer.current);
       if (immediate) void commit(v);
-      else commitTimer.current = setTimeout(() => void commit(v), 700);
+      else commitTimer.current = setTimeout(() => void commit(v), COMMIT_DELAY_MS);
     },
     [commit],
   );
@@ -90,19 +93,45 @@ export function useHeating() {
     }
   }, [provider, say]);
 
+  /** Schema meteen tonen en op de achtergrond bewaren; lukt dat niet, dan terug naar de oude versie. */
+  const saveSchedule = useCallback(
+    async (next: WeekSchedule, okText?: string) => {
+      if (!provider || !schedule) return;
+      const before = schedule;
+      const clean = normalizeSchedule(next);
+      setSchedule(clean);
+      try {
+        await provider.setSchedule(clean);
+        setState(await provider.getState());
+        if (okText) say(okText, "ok");
+      } catch {
+        setSchedule(before);
+        say("Schema niet bewaard: geen verbinding met het huis. Probeer het zo opnieuw.");
+      }
+    },
+    [provider, schedule, say],
+  );
+
+  const stale = !!state && !!provider && now - state.updatedAt > provider.staleAfterMs;
+
   return {
     provider,
     state,
+    schedule,
+    stale,
     target: pendingTarget ?? state?.target ?? null,
     busy: pendingTarget != null,
     changeTarget,
     previewTarget,
     resumeSchedule,
+    saveSchedule,
     toast,
-    dismissToast: () => setToast(null),
+    dismissToast: useCallback(() => setToast(null), []),
     say,
   };
 }
+
+export type Heating = ReturnType<typeof useHeating>;
 
 /** Tikt elke `ms` milliseconden, voor "x min geleden" en de nu-lijn. */
 export function useNow(ms = 5_000): number {

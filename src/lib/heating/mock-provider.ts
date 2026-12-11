@@ -22,6 +22,8 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export class MockProvider implements HeatingProvider {
   readonly kind = "simulatie" as const;
+  /** De simulatie meldt zich elke 2 seconden; de echte Round straks elke paar minuten. */
+  readonly staleAfterMs = 15_000;
   private data: Stored;
   private listeners = new Set<(s: HeatingState) => void>();
   private timer: ReturnType<typeof setInterval> | null = null;

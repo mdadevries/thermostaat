@@ -31,6 +31,8 @@ export type ProviderKind = "simulatie" | "mqtt" | "homeassistant";
 
 export interface HeatingProvider {
   readonly kind: ProviderKind;
+  /** Hoe oud de gegevens mogen zijn voordat de app "Geen verbinding" toont. */
+  readonly staleAfterMs: number;
   getState(): Promise<HeatingState>;
   /** Zet de gewenste temperatuur tot het volgende schakelmoment. */
   setTarget(temp: number): Promise<HeatingState>;

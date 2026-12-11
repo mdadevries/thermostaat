@@ -115,7 +115,7 @@ export function Dial({ value, current, disabled, onPreview, onCommit, children }
       aria-valuetext={`${formatTemp(value)} graden`}
       aria-disabled={disabled || undefined}
       onKeyDown={onKey}
-      className="relative mx-auto aspect-square w-[min(84vw,340px)] rounded-full"
+      className="relative mx-auto aspect-square w-[min(84vw,340px,48dvh)] min-w-[260px] rounded-full"
     >
       <svg
         ref={svgRef}

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { valueFromAngle } from "@/components/Dial";
 import { clampTemp, formatTemp, MAX_TEMP, MIN_TEMP } from "@/lib/heating/limits";
-import { dayBlocks, defaultSchedule, nextSwitch, normalizeSchedule, scheduledTemp } from "@/lib/heating/schedule";
+import { copyDay, dayBlocks, defaultSchedule, MAX_POINTS_PER_DAY, nextSwitch, normalizeSchedule, scheduledTemp, suggestPoint, WEEKEND_DAYS } from "@/lib/heating/schedule";
 import { simulate } from "@/lib/heating/simulation";
 
 // Dinsdag 8 december 2026, lokale tijd
@@ -48,6 +48,28 @@ describe("schema", () => {
       { minute: 60, temp: 12 },
       { minute: 600, temp: 23 },
     ]);
+  });
+});
+
+describe("schema bewerken", () => {
+  it("houdt maximaal 6 tijden per dag", () => {
+    const veel = Array.from({ length: 9 }, (_, i) => ({ minute: i * 60, temp: 18 }));
+    expect(normalizeSchedule([veel])[0]).toHaveLength(MAX_POINTS_PER_DAY);
+  });
+  it("kopieert een dag naar het weekend zonder de rest te raken", () => {
+    const s = defaultSchedule();
+    const c = copyDay(s, 0, WEEKEND_DAYS);
+    expect(c[5]).toEqual(s[0]);
+    expect(c[6]).toEqual(s[0]);
+    expect(c[1]).toEqual(s[1]);
+    expect(c[5]).not.toBe(s[0]); // echte kopie, geen gedeelde verwijzing
+  });
+  it("stelt een vrije, logische nieuwe tijd voor", () => {
+    expect(suggestPoint([])).toEqual({ minute: 420, temp: 20 });
+    // Standaard werkdag: grootste gat is 08:30-17:00, dus 12:45 op de temperatuur die daar al gold.
+    expect(suggestPoint(defaultSchedule()[0])).toEqual({ minute: 765, temp: 18 });
+    // Eén punt laat op de avond: grootste gat is de ochtend ervoor.
+    expect(suggestPoint([{ minute: 1350, temp: 16 }])).toEqual({ minute: 675, temp: 16 });
   });
 });
 

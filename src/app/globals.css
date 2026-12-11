@@ -32,6 +32,9 @@
   --cool-ink: #4b6380;
   --cool-soft: #e3eaf2;
   --cool-hi: #a9bacd;
+  /* Uitersten van de schemablokken: koud blauwgrijs → warm oranje */
+  --block-cool: #cdd8e5;
+  --block-warm: #f2650f;
   --ok: #1f8a5b;
   --warn: #b7791f;
   --danger: #c0352b;
@@ -56,6 +59,8 @@
     --cool-ink: #a5bad1;
     --cool-soft: #1b2430;
     --cool-hi: #5c7390;
+    --block-cool: #2a3747;
+    --block-warm: #e8661c;
     --ok: #4cc38a;
     --warn: #e3a948;
     --danger: #ff7a70;
@@ -143,6 +148,24 @@ body {
 .flicker {
   transform-origin: 50% 85%;
   animation: flicker 1.6s ease-in-out infinite;
+}
+
+/* Melding schuift zacht omhoog als hij verschijnt */
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+.toast-in {
+  animation: toast-in 220ms ease-out;
+}
+
+/* Geen dubbeltik-zoom op knoppen (iPhone) */
+button,
+input,
+a {
+  touch-action: manipulation;
 }
 
 .safe-top {

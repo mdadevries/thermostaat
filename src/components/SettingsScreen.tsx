@@ -38,7 +38,7 @@ export function SettingsScreen({ provider }: { provider: HeatingProvider | null 
   const refresh = () => force((n) => n + 1);
 
   return (
-    <div className="space-y-6 px-5 pt-2">
+    <div className="space-y-6 px-5 pt-2 lg:max-w-xl lg:px-0 lg:pt-6">
       {mock && (
         <section aria-labelledby="sim">
           <h2 id="sim" className="mb-2 px-1 text-sm font-semibold text-muted">
@@ -66,8 +66,15 @@ export function SettingsScreen({ provider }: { provider: HeatingProvider | null 
               />
             </Row>
             <Row title="Opnieuw beginnen" hint="Zet schema en temperatuur terug naar het begin.">
-              <button type="button" onClick={() => mock.reset()} className="h-11 rounded-full bg-surface-2 px-4 text-sm font-semibold active:scale-95">
-                Herstel
+              <button
+                type="button"
+                onClick={() => {
+                  mock.reset();
+                  window.location.reload();
+                }}
+                className="h-11 shrink-0 rounded-full bg-surface-2 px-4 text-sm font-semibold active:scale-95"
+              >
+                Begin opnieuw
               </button>
             </Row>
           </div>

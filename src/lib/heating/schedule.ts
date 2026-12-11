@@ -6,6 +6,13 @@ const DAY = 24 * 60 * 60 * 1000;
 export const DAY_NAMES = ["Maandag", "Dinsdag", "Woensdag", "Donderdag", "Vrijdag", "Zaterdag", "Zondag"];
 export const DAY_SHORT = ["ma", "di", "wo", "do", "vr", "za", "zo"];
 
+/** Net als bij Honeywell: maximaal 6 schakelmomenten per dag. */
+export const MAX_POINTS_PER_DAY = 6;
+
+export const WORKDAYS = [0, 1, 2, 3, 4];
+export const WEEKEND_DAYS = [5, 6];
+export const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
+
 const hm = (h: number, m = 0) => h * 60 + m;
 
 const WEEKDAY: SwitchPoint[] = [
@@ -54,8 +61,37 @@ export function normalizeSchedule(schedule: WeekSchedule): WeekSchedule {
       const minute = Math.min(24 * 60 - 1, Math.max(0, Math.round(p.minute)));
       byMinute.set(minute, clampTemp(p.temp));
     }
-    return [...byMinute.entries()].sort((a, b) => a[0] - b[0]).map(([minute, temp]) => ({ minute, temp }));
+    return [...byMinute.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .slice(0, MAX_POINTS_PER_DAY)
+      .map(([minute, temp]) => ({ minute, temp }));
   });
+}
+
+/** Zet de dag `from` ook op de dagen in `to`. */
+export function copyDay(schedule: WeekSchedule, from: number, to: number[]): WeekSchedule {
+  const source = schedule[from] ?? [];
+  return normalizeSchedule(schedule.map((day, i) => (to.includes(i) ? source.map((p) => ({ ...p })) : day)));
+}
+
+/**
+ * Een logisch nieuw schakelmoment: midden in het grootste gat van de dag, met de temperatuur
+ * die daar al gold. Er verandert dus niets aan de verwarming tot je de nieuwe regel aanpast.
+ */
+export function suggestPoint(points: SwitchPoint[]): SwitchPoint {
+  if (!points.length) return { minute: 7 * 60, temp: 20 };
+  const sorted = [...points].sort((a, b) => a.minute - b.minute);
+  // Gaten tussen de punten, plus het stuk van het laatste punt tot middernacht.
+  let best = { from: sorted.at(-1)!.minute, to: 24 * 60, temp: sorted.at(-1)!.temp };
+  for (let i = 0; i < sorted.length - 1; i++) {
+    const gap = { from: sorted[i].minute, to: sorted[i + 1].minute, temp: sorted[i].temp };
+    if (gap.to - gap.from > best.to - best.from) best = gap;
+  }
+  if (sorted[0].minute > best.to - best.from) best = { from: 0, to: sorted[0].minute, temp: sorted.at(-1)!.temp };
+  let minute = Math.round((best.from + best.to) / 2 / 15) * 15;
+  const taken = new Set(points.map((p) => p.minute));
+  while (taken.has(minute) || minute >= 24 * 60) minute = (minute + 15) % (24 * 60);
+  return { minute, temp: best.temp };
 }
 
 /** Welke temperatuur geldt volgens het schema op tijdstip t? Zoekt zo nodig terug in de week. */
